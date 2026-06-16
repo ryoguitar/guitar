@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guitar Tool</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --accent: #c8a96e;
+    --text: #e8e4dc;
+    --text-muted: #888;
+    --root-color: #c8a96e;
+    --scale-color: #4a9f7a;
+    --chord-color: #c86e6e;
+    --font-display: 'Georgia', serif;
+    --font-body: 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; }
+
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; gap: 12px;
+  }
+  header h1 { font-family: var(--font-display); font-size: 22px; font-weight: normal; color: var(--accent); }
+  header span { font-size: 11px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+  /* Controls */
+  .controls { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; align-items: flex-end; }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-group label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+  .key-selector, .scale-selector { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .key-btn, .scale-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 5px 11px; border-radius: 4px;
+    cursor: pointer; font-size: 13px; font-family: var(--font-mono); transition: all 0.15s;
+  }
+  .key-btn:hover, .scale-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .key-btn.active, .scale-btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: bold; }
+
+  /* Tabs */
+  .tab-bar { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .tab {
+    padding: 10px 24px; cursor: pointer; font-size: 13px;
+    color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Scale info bar */
+  .scale-info {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 18px; margin-bottom: 18px;
+    display: flex; gap: 28px; align-items: center; flex-wrap: wrap;
+  }
+  .scale-info-item { display: flex; flex-direction: column; gap: 4px; }
+  .scale-info-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .scale-info-value { font-family: var(--font-mono); font-size: 15px; }
+  .scale-notes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scale-note-badge {
+    font-family: var(--font-mono); font-size: 12px;
+    padding: 2px 9px; border-radius: 3px; background: var(--scale-color); color: #fff;
+  }
+  .scale-note-badge.is-root { background: var(--root-color); color: #000; font-weight: bold; }
+
+  /* Chord selector inside fretboard tab */
+  .chord-selector-bar {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; margin-bottom: 18px;
+  }
+  .chord-selector-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+  .chord-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chord-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 4px 12px; border-radius: 4px;
+    cursor: pointer; font-size: 12px; font-family: var(--font-mono); transition: all 0.15s;
+  }
+  .chord-btn:hover { border-color: var(--chord-color); color: var(--chord-color); }
+  .chord-btn.active { background: var(--chord-color); border-color: var(--chord-color); color: #fff; font-weight: bold; }
+  .chord-btn.clear-btn { color: var(--text-muted); }
+  .chord-btn.clear-btn:hover { border-color: var(--text-muted); color: var(--text); }
+
+  /* Chord tone info */
+  .chord-tone-info {
+    background: var(--surface); border: 1px solid var(--chord-color);
+    border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;
+    display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  }
+  .chord-tone-info-name { font-family: var(--font-display); font-size: 18px; color: var(--chord-color); }
+  .chord-tone-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chord-tone-pill {
+    font-family: var(--font-mono); font-size: 12px; padding: 2px 8px;
+    border-radius: 3px; background: var(--surface2); border: 1px solid var(--border);
+  }
+  .chord-tone-pill.is-root { background: rgba(200,169,110,0.2); border-color: var(--root-color); color: var(--root-color); }
+
+  /* Fretboard */
+  .fretboard-wrap { overflow-x: auto; margin-bottom: 20px; }
+  .fretboard { position: relative; min-width: 1060px; }
+
+  .fret-labels { display: flex; margin-left: 48px; margin-bottom: 4px; }
+  .fret-label { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); text-align: center; }
+
+  .string-row { display: flex; align-items: center; margin-bottom: 2px; }
+  .string-name { width: 40px; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); text-align: right; padding-right: 8px; flex-shrink: 0; }
+  .string-line { position: relative; flex: 1; display: flex; height: 40px; align-items: center; }
+  .string-line::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 50%;
+    height: 1px; background: var(--border); transform: translateY(-50%);
+  }
+
+  .fret-cell {
+    flex: none; height: 40px; display: flex; align-items: center;
+    justify-content: center; position: relative; border-right: 1px solid var(--border);
+  }
+  .fret-cell.nut { border-left: 3px solid var(--text-muted); }
+
+  .note-dot {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-family: var(--font-mono); font-weight: bold;
+    z-index: 2; position: relative;
+  }
+  .note-dot.root { background: var(--root-color); color: #000; box-shadow: 0 0 8px rgba(200,169,110,0.4); }
+  .note-dot.scale-note { background: var(--scale-color); color: #fff; }
+  .note-dot.chord-note { background: var(--chord-color); color: #fff; box-shadow: 0 0 6px rgba(200,110,110,0.5); }
+  .note-dot.chord-root { background: var(--root-color); color: #000; box-shadow: 0 0 10px rgba(200,169,110,0.6); ring: 2px solid white; }
+
+  /* ring for chord-root */
+  .note-dot.chord-root::after {
+    content: ''; position: absolute; inset: -3px; border-radius: 50%;
+    border: 2px solid var(--chord-color);
+  }
+
+  .position-markers { display: flex; margin-left: 48px; margin-top: 4px; }
+  .pos-marker { text-align: center; font-size: 13px; color: var(--border); }
+
+  /* Legend */
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-muted); }
+  .legend-dot { width: 14px; height: 14px; border-radius: 50%; }
+
+  /* Chord cards tab */
+  .chord-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .chord-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; cursor: pointer; transition: all 0.15s;
+  }
+  .chord-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .chord-card.selected { border-color: var(--chord-color); background: var(--surface2); }
+  .chord-card-name { font-family: var(--font-display); font-size: 20px; color: var(--accent); margin-bottom: 4px; }
+  .chord-card-type { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+  .chord-card-tones { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tone-pill { font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 3px; background: var(--surface2); border: 1px solid var(--border); }
+  .tone-pill.root-tone { background: rgba(200,169,110,0.2); border-color: var(--root-color); color: var(--root-color); }
+
+  @media (max-width: 600px) {
+    .controls { flex-direction: column; }
+    header { padding: 16px; }
+    .container { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Guitar Tool</h1>
+  <span>Scale & Chord Reference</span>
+</header>
+
+<div class="container">
+
+  <div class="controls">
+    <div class="control-group">
+      <label>Key / Root</label>
+      <div class="key-selector" id="keySelector"></div>
+    </div>
+    <div class="control-group">
+      <label>Scale</label>
+      <div class="scale-selector" id="scaleSelector"></div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <div class="tab active" data-tab="fretboard">フレットボード</div>
+    <div class="tab" data-tab="chords">コードトーン一覧</div>
+  </div>
+
+  <!-- Fretboard Tab -->
+  <div id="tab-fretboard">
+    <div class="scale-info" id="scaleInfo"></div>
+
+    <!-- Chord selector -->
+    <div class="chord-selector-bar">
+      <div class="chord-selector-label">コードトーンを重ねる（任意）</div>
+      <div class="chord-btns" id="chordBtns"></div>
+    </div>
+
+    <div id="chordToneInfo" style="display:none" class="chord-tone-info"></div>
+
+    <div class="fretboard-wrap">
+      <div class="fretboard" id="fretboard"></div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <!-- Chord list tab -->
+  <div id="tab-chords" style="display:none">
+    <div class="chord-grid" id="chordGrid"></div>
+  </div>
+
+</div>
+
+<script>
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+const SCALES = {
+  'Major':            { intervals: [0,2,4,5,7,9,11], label: 'メジャー' },
+  'Natural Minor':    { intervals: [0,2,3,5,7,8,10], label: 'ナチュラルマイナー' },
+  'Pentatonic Major': { intervals: [0,2,4,7,9],       label: 'ペンタトニック Major' },
+  'Pentatonic Minor': { intervals: [0,3,5,7,10],      label: 'ペンタトニック Minor' },
+  'Blues':            { intervals: [0,3,5,6,7,10],    label: 'ブルース' },
+  'Dorian':           { intervals: [0,2,3,5,7,9,10],  label: 'ドリアン' },
+  'Mixolydian':       { intervals: [0,2,4,5,7,9,10],  label: 'ミクソリディアン' },
+};
+
+const CHORD_DEFS = [
+  { suffix: '',     name: 'Major',         intervals: [0,4,7]       },
+  { suffix: 'm',    name: 'Minor',         intervals: [0,3,7]       },
+  { suffix: '7',    name: 'Dominant 7',    intervals: [0,4,7,10]    },
+  { suffix: 'maj7', name: 'Major 7',       intervals: [0,4,7,11]    },
+  { suffix: 'm7',   name: 'Minor 7',       intervals: [0,3,7,10]    },
+  { suffix: 'm7b5', name: 'Half Dim',      intervals: [0,3,6,10]    },
+  { suffix: 'dim',  name: 'Diminished',    intervals: [0,3,6]       },
+  { suffix: 'dim7', name: 'Diminished 7',  intervals: [0,3,6,9]     },
+  { suffix: 'aug',  name: 'Augmented',     intervals: [0,4,8]       },
+  { suffix: 'sus2', name: 'Sus2',          intervals: [0,2,7]       },
+  { suffix: 'sus4', name: 'Sus4',          intervals: [0,5,7]       },
+  { suffix: 'add9', name: 'Add9',          intervals: [0,4,7,14]    },
+  { suffix: '6',    name: 'Major 6',       intervals: [0,4,7,9]     },
+  { suffix: 'm6',   name: 'Minor 6',       intervals: [0,3,7,9]     },
+  { suffix: '9',    name: 'Dominant 9',    intervals: [0,4,7,10,14] },
+  { suffix: 'maj9', name: 'Major 9',       intervals: [0,4,7,11,14] },
+];
+
+const OPEN_STRINGS = [4, 9, 2, 7, 11, 4];
+const STRING_NAMES = ['E','A','D','G','B','e'];
+const FRET_COUNT = 22;
+const MARKER_FRETS = new Set([3,5,7,9,12,15,17,19,21]);
+
+function noteAt(s, f) { return (OPEN_STRINGS[s] + f) % 12; }
+
+let state = { key: 0, scale: 'Major', chord: null, tab: 'fretboard' };
+
+// ---- Key selector ----
+function renderKeySelector() {
+  document.getElementById('keySelector').innerHTML =
+    NOTES.map((n,i) => `<button class="key-btn ${state.key===i?'active':''}" onclick="setKey(${i})">${n}</button>`).join('');
+}
+
+// ---- Scale selector ----
+function renderScaleSelector() {
+  document.getElementById('scaleSelector').innerHTML =
+    Object.entries(SCALES).map(([k,v]) =>
+      `<button class="scale-btn ${state.scale===k?'active':''}" onclick="setScale('${k}')">${v.label}</button>`
+    ).join('');
+}
+
+// ---- Scale info ----
+function renderScaleInfo() {
+  const notes = SCALES[state.scale].intervals.map(i => (state.key + i) % 12);
+  const badges = notes.map((n,i) => `<span class="scale-note-badge ${i===0?'is-root':''}">${NOTES[n]}</span>`).join('');
+  document.getElementById('scaleInfo').innerHTML = `
+    <div class="scale-info-item">
+      <div class="scale-info-label">Key</div>
+      <div class="scale-info-value">${NOTES[state.key]}</div>
+    </div>
+    <div class="scale-info-item">
+      <div class="scale-info-label">Scale</div>
+      <div class="scale-info-value">${SCALES[state.scale].label}</div>
+    </div>
+    <div class="scale-info-item">
+      <div class="scale-info-label">構成音</div>
+      <div class="scale-notes">${badges}</div>
+    </div>`;
+}
+
+// ---- Chord selector bar ----
+function renderChordBtns() {
+  const root = NOTES[state.key];
+  let html = `<button class="chord-btn clear-btn ${state.chord===null?'active':''}" onclick="setChord(null)">なし</button>`;
+  CHORD_DEFS.forEach((ch, i) => {
+    html += `<button class="chord-btn ${state.chord===i?'active':''}" onclick="setChord(${i})">${root}${ch.suffix}</button>`;
+  });
+  document.getElementById('chordBtns').innerHTML = html;
+}
+
+// ---- Chord tone info strip ----
+function renderChordToneInfo() {
+  const el = document.getElementById('chordToneInfo');
+  if (state.chord === null) { el.style.display = 'none'; return; }
+  const ch = CHORD_DEFS[state.chord];
+  const root = NOTES[state.key];
+  const tones = ch.intervals.map(i => NOTES[(state.key + i) % 12]);
+  const pills = tones.map((n,i) => `<span class="chord-tone-pill ${i===0?'is-root':''}">${n}</span>`).join('');
+  el.style.display = 'flex';
+  el.innerHTML = `
+    <div class="chord-tone-info-name">${root}${ch.suffix}</div>
+    <div style="font-size:11px;color:var(--text-muted)">${ch.name}</div>
+    <div class="chord-tone-pills">${pills}</div>`;
+}
+
+// ---- Fretboard ----
+function renderFretboard() {
+  const scaleSet = new Set(SCALES[state.scale].intervals.map(i => (state.key + i) % 12));
+  const chordSet = state.chord !== null
+    ? new Set(CHORD_DEFS[state.chord].intervals.map(i => (state.key + i) % 12))
+    : null;
+  const root = state.key;
+
+  const FW = 44, NW = 18;
+  let html = '';
+
+  // Fret numbers
+  html += `<div class="fret-labels"><div class="fret-label" style="width:${NW}px">0</div>`;
+  for (let f = 1; f <= FRET_COUNT; f++)
+    html += `<div class="fret-label" style="width:${FW}px">${f}</div>`;
+  html += `</div>`;
+
+  for (let s = 0; s < 6; s++) {
+    html += `<div class="string-row"><div class="string-name">${STRING_NAMES[s]}</div><div class="string-line">`;
+    for (let f = 0; f <= FRET_COUNT; f++) {
+      const note = noteAt(s, f);
+      const w = f === 0 ? NW : FW;
+      const isNut = f === 0;
+      const inScale = scaleSet.has(note);
+      const inChord = chordSet && chordSet.has(note);
+      const isRoot = note === root;
+
+      let dotClass = '';
+      if (chordSet) {
+        // Chord mode: show chord tones prominently, dim scale-only notes
+        if (inChord && isRoot) dotClass = 'chord-root';
+        else if (inChord)      dotClass = 'chord-note';
+        else if (inScale)      dotClass = 'scale-note';
+      } else {
+        // Scale mode only
+        if (isRoot)   dotClass = 'root';
+        else if (inScale) dotClass = 'scale-note';
+      }
+
+      html += `<div class="fret-cell${isNut?' nut':''}" style="width:${w}px">`;
+      if (dotClass) html += `<div class="note-dot ${dotClass}">${NOTES[note]}</div>`;
+      html += `</div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Position markers
+  html += `<div class="position-markers"><div class="pos-marker" style="width:${NW}px"></div>`;
+  for (let f = 1; f <= FRET_COUNT; f++) {
+    const m = MARKER_FRETS.has(f) ? (f===12?'●●':'●') : '';
+    html += `<div class="pos-marker" style="width:${FW}px">${m}</div>`;
+  }
+  html += `</div>`;
+
+  document.getElementById('fretboard').innerHTML = html;
+
+  // Legend
+  let legend = `
+    <div class="legend-item"><div class="legend-dot" style="background:var(--root-color)"></div>ルート音</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--scale-color)"></div>スケール音</div>`;
+  if (chordSet) {
+    legend += `<div class="legend-item"><div class="legend-dot" style="background:var(--chord-color)"></div>コードトーン</div>`;
+  }
+  document.getElementById('legend').innerHTML = legend;
+}
+
+// ---- Chord cards tab ----
+function renderChordGrid() {
+  const root = NOTES[state.key];
+  document.getElementById('chordGrid').innerHTML = CHORD_DEFS.map((ch, i) => {
+    const tones = ch.intervals.map(i => NOTES[(state.key + i) % 12]);
+    const pills = tones.map((n, j) => `<span class="tone-pill ${j===0?'root-tone':''}">${n}</span>`).join('');
+    return `<div class="chord-card ${state.chord===i?'selected':''}" onclick="setChordFromCard(${i})">
+      <div class="chord-card-name">${root}${ch.suffix}</div>
+      <div class="chord-card-type">${ch.name}</div>
+      <div class="chord-card-tones">${pills}</div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  renderKeySelector();
+  renderScaleSelector();
+  renderScaleInfo();
+  renderChordBtns();
+  renderChordToneInfo();
+  renderFretboard();
+  renderChordGrid();
+}
+
+// ---- Actions ----
+function setKey(i) { state.key = i; render(); }
+function setScale(s) { state.scale = s; render(); }
+function setChord(i) { state.chord = i; render(); }
+function setChordFromCard(i) {
+  state.chord = (state.chord === i) ? null : i;
+  // Switch to fretboard tab to show the overlay
+  switchTab('fretboard');
+  render();
+}
+
+function switchTab(name) {
+  state.tab = name;
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === name);
+  });
+  document.getElementById('tab-fretboard').style.display = name === 'fretboard' ? 'block' : 'none';
+  document.getElementById('tab-chords').style.display   = name === 'chords'    ? 'block' : 'none';
+}
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => switchTab(t.dataset.tab));
+});
+
+render();
+</script>
+</body>
+</html>
